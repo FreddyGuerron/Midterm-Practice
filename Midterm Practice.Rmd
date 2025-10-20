@@ -1,0 +1,313 @@
+---
+title: "Midterm Practice"
+author: "Freddy Guerron"
+date: "2025-10-19"
+output: html_document
+---
+
+```{r}
+library(readr)
+library(fpp2)
+```
+
+```{r}
+Cost.of.Transportation..TS.Data <- read.csv("~/22.544.608.60 BUSINESS FORECASTING/Homework/Time Series Data for HW/Cost of Transportation. TS Data.csv")
+View(Cost.of.Transportation..TS.Data)
+names(Cost.of.Transportation..TS.Data)
+# Remove the first column since it's the year
+monthly_data <- Cost.of.Transportation..TS.Data[, 2:13]
+# Flatten the data row-wise (year by year, Jan to Dec)
+gas_vector <- as.vector(t(monthly_data))
+gas_ts <- ts(gas_vector, start = c(1995, 1), frequency = 12)
+#To remove NA's
+gas_ts<-na.omit(gas_ts)
+```
+
+```{r}
+#Plot and Inference
+##Show a time series plot
+plot(gas_ts)
+
+##Please summarize your observations of the time series plot
+###Answer: The series shows noticeable long-term fluctuations rather than a consistent upward trend. Gas prices rise sharply during certain periods and then decline, showing cyclical movements over time. 
+
+##Plot and describe your observations from the Acf
+Acf(gas_ts)
+
+###Answer: The autocorrelation starts high at lag 1 which shows a strong positive correlation between consecutive time periods. Gas prices (during the last month of August data) are highly related to prices in the recent past.The Acf value decreases slowly over time as the lag increases. This suggests that shocks or movements in gas prices take a long time to fade. Finally, all bars remain positive and above the significance line for many lags, reinforcing the persistence and smooth transitions in gas prices. 
+```
+
+```{r}
+#Central Tendency
+##What is the min, max, mean, median, 1st and 3rd quartile values of the time series?
+summary(gas_ts)
+
+##Show the boxplot
+boxplot(gas_ts)
+
+##Can you summarize your observation about the time series from the summary stats and box plots? The mean and median are close in value, indicating that the data is fairly balanced but slightly skewed to the right (a few higher prices pull the mean up) The box plot likely shows upper outliers, representing years when gas prices spiked sharply (around 2008 and/or 2022) There are 4 missing data points (NA's for Sept.- Dec.) of the current year, but are minimal and unlikely to affect the overall interpretation. 
+```
+
+```{r}
+#Naive Method 
+##Ouput
+naive_forecast<-naive(gas_ts)
+plot(naive_forecast)
+
+##Perform Residual Analysis for this technique.
+  ##Do a plot of residuals. What does the plot indicate?
+res<- residuals(naive_forecast)
+plot(res)
+
+###Answer: The residuals fluctuate closely around zero across the entire time span (1995-2025). Thus, there is no systematic bias, it's neither consistently over predicting nor under predicting.
+     
+  ##Do a Histogram plot of residuals. What does the plot indicate? 
+hist(res)    
+
+###Answer: The histogram is approximately bell-shaped and centered around zero. Residuals mostly fall between -0.5 and +0.5, suggesting consistent model performance.
+
+  ##Do a plot of fitted values vs residuals. What does the plot indicate? 
+plot(fitted(naive_forecast),res)
+abline(h=0, col="red")
+
+###Answer: The model is unbiased overall as the red line runs through the middle of the points, showing that positive and negative errors balance out.                                                                                    The X-axis points represents the fitted(predicted) values of the model                                             The Y-axis points shows the residual which is (Actual Value - Fitted Value)                                        Above the red line -> Underpredicted                                                                               Below the red line -> Overpredicted
+          
+  ##Do a plot of actual values vs residuals. What does the plot indicate? 
+plot(gas_ts,res)
+abline(h=0, col="red")
+
+###Answer: The model represents no strong curve, cluster, or trend. The residuals seem a bit wider as the actual values increase (towards 5-6). This also shows that the naive forecast fits the data reasonably well, with residuals scattered randomly around zero.
+
+            
+  ##Do an Acf plot of the residuals. What does this plot indicate? 
+Acf(res)
+
+###Answer: As the naive model doesn't account for seasonality, we can see small spikes near lags 12, 18, and 24.
+
+##Print the five measures of accuracy for this forecasting technique. 
+accuracy(naive_forecast)
+
+##Forecast
+  ##Time series value for next year. Show table and plot. 
+forecast_NAIVE<- naive(gas_ts, h = 12)
+plot(forecast_NAIVE)
+
+##Summarize this forecasting technique. 
+###How good is the accuracy? It is fair as a baseline, because it ignores trends and seasonality. Reasonably accurate for stable data which is gas prices throughout the years. 
+###What does it predict the time series value will be in one year? It will be 3.133, from August 2025.
+###Other observation. The naive model predicts the next 12 months as constant 3.133, offering a flat baseline forecast. While its residuals appear mostly random, the Acf reveals remaining structure (especially seasonality).
+```
+
+```{r}
+#Simple Moving Averages
+##Plot the graph for the time series 
+plot(gas_ts)
+
+##Show the Simple Moving average of order three on the plot above in Red
+##Show the Simple Moving average of order six on the plot above in Blue
+##Show the Simple Moving average of order nine on the plot above in Green
+
+MA3 <- ma(gas_ts, order=3)
+MA6 <- ma(gas_ts, order=6)
+MA9 <- ma(gas_ts, order=9)
+
+lines(MA3, col="red")
+lines(MA6, col="blue")
+lines(MA9, col="green")
+
+##(Bonus) Show the forecast for the next 12 months using one of the simple average orders that you feel works best for the time series
+MA6_forecast <- forecast(ma(gas_ts, order=6), h = 12)
+plot(MA6_forecast)
+
+##What are your observations of the plot as the moving average order goes up?                                     As the moving average order increases, the plot becomes smoother and shows the long-term trend more clearly. However, it also lags behind actual data and loses short-term fluctuations. 
+```
+
+```{r}
+#Simple Smoothing 
+##Perform a simple smoothing forecast for the next 12 months for the time series. 
+SSE_Simple <- HoltWinters(gas_ts, beta=FALSE, gamma=FALSE)
+plot(SSE_Simple)
+forecast_SSE <- forecast(SSE_Simple, h=12)
+plot(forecast_SSE)
+forecast_SSE
+
+  ##What is the value of alpha? What does that value signify? 
+SSE_Simple$alpha
+
+###Answer: Since alpha is extremely close to 1, the forecast for the next period will be nearly equal to the last observed value, very similar to the naive forecast. 
+
+  ##What is the value of the initial state?
+head(SSE_Simple$fitted)
+
+###Answer: 2.33
+
+  ##What is the value of sigma? What does the sigma signify?
+res <- residuals(SSE_Simple)
+sigma <- sd(res)
+sigma
+
+###Answer: At ±0.21, with the gas prices range between roughly 1.8 and 6.0, this number represents a low standard deviation. This is reasonably small and will allow relatively low forecast errors.  
+
+##Perform Residual Analysis for this technique. 
+  ## Do a plot of residuals. What does the plot indicate?
+plot(res, main="Simple Smoothing Residuals")
+
+###Answer: This model fits the data well as the residuals are centered near zero and only a few outliers exist due to exceptional market events. (Could add that there is not much change from previous -res- analysis from the naive model)
+
+  ##Do a Histogram plot of residuals. What does the plot indicate? 
+hist(res, main="Histogram of Simple Smoothing Residuals")
+
+###Answer: The peak occurs right at 0, meaning the model in unbiased. It doesn't constantly over predict or under predict the data. 
+
+  ##Do a plot of fitted values vs. residuals. What does the plot indicate?  
+plot(fitted(SSE_Simple), res, main="Fitted vs Residuals")
+abline(h=0,col="red")
+
+      #For a single plot of residuals vs fitted values. 
+plot(fitted(SSE_Simple)[,1], res,
+     main = "Fitted vs Residuals",
+     xlab = "Fitted Values",
+     ylab = "Residuals")
+abline(h = 0, col = "red")
+
+###Answer: The model's errors are uncorrelated and unbiased, indicating a good fit. 
+
+  ##Do a plot of actual values vs. residuals. What does the plot indicate? 
+###As there was an error on the simple smoothing process, had to transform all values to numeric to plot. 
+actual_vals <- as.numeric(fitted(SSE_Simple)[,1]) + as.numeric(residuals(SSE_Simple))
+res_vals <- as.numeric(residuals(SSE_Simple))
+
+plot(actual_vals, res_vals,
+     main = "Actual vs Residuals",
+     xlab = "Actual Values",
+     ylab = "Residuals")
+abline(h = 0, col = "red")
+
+###Answer: There is no clear curve, trend, or clustering in the residuals- they're randomly distributed. 
+
+  ##Do an ACF plot of the residuals? What does this plot indicate? 
+Acf(res, main="ACF of Simple Smoothing Residuals")
+
+###Answer: This indicates that the model provides a good fit to the data. The residuals are randomly distributed around zero with no systematic pattern. Only a few large residuals occur during periods of high volatility, which is expected in real-world fuel price data. 
+
+##Print the five measures of accuracy for this forecasting technique 
+
+forecast_SSE <- forecast(SSE_Simple, h = 12)
+accuracy(forecast_SSE)
+
+##Forecast  
+    ##Time series value for next year. Show table and plot 
+forecast_SSE
+plot(forecast_SSE)
+
+##Summarize this forecasting technique 
+    ##How good is the accuracy? 
+    ##What does it predict the time series value will be in one year? 
+    ##Other observation 
+
+###Answer: The model forecasts that the average gasoline price will remain around $3.13 per gallon for the next 12 months. The 80% confidence interval for September 2025 is between $2.86 and $3.40, and the 95% interval is between $2.72 and $3.55. The intervals widen over time, showing increasing uncertainty as the forecast horizon extends. Overall, the model's accuracy is good- it fits the level of the series well with minimal bias. 
+```
+
+```{r}
+#Holt-Winters
+##Perform a Holt-Winters forecast for the next 12 months for the time series.  
+HW_forecast <- HoltWinters(gas_ts)
+plot(HW_forecast)
+forecast_HW <- forecast(HW_forecast, h = 12)
+plot(forecast_HW)
+forecast_HW
+
+  ##What is the value of alpha?  What does that value signify?  
+HW_forecast$alpha
+
+###Answer: With a value of 1, the best forecast is the most recent value. Almost like the Naive model. 
+
+  ##What is the value of beta? What does that value signify? 
+HW_forecast$beta
+
+###Answer: This 0 means that the estimated trend stays constant (or zero, if initialized that way). 
+
+  ##What is the value of gamma? What does that value signify? 
+HW_forecast$gamma
+
+###Answer: The seasonal pattern remains constant (or absent if initialized as 0).
+
+  ##What is the value of initial states for the level, trend, and seasonality? What do these values signify? 
+head(HW_forecast$fitted)
+
+###Answer: xhat represents the fitted value, level is the smoothed estimate, trend is the smoothed estimate of the slope(how much the level changes per period), and the season is the smoothed estimate of the repeating seasonal adjustments for that month. 
+###In conclusion, the initial trend (~0.0096) reflects a modest upward monthly increase in price, while the seasonal values (ranging from approximately -0.10 to +0.20) capture recurring monthly variations.  
+
+  ##What is the value of sigma?  What does the sigma signify? 
+res <- residuals(HW_forecast)
+sigma <- sd(res)
+sigma
+
+###Answer: The error between the forecasted and actual value is around $±0.20 per gallon.
+
+##Perform Residual Analysis for this technique. 
+  ##Do a plot of residuals. What does the plot indicate? 
+res <- residuals(HW_forecast)
+plot(res, main="Holt-Winters Residuals", ylab="Residuals")
+abline(h=0, col="red")
+
+###Answer: A few spikes (around 2008–2010 and again near 2020–2022) suggest short periods of unusual volatility—likely due to external price shocks or sudden market changes.
+
+  ##Do a Histogram plot of residuals. What does the plot indicate? 
+hist(res, main="Histogram of Holt-Winters Residuals", xlab="Residuals")
+
+###Answer: This indicates the residuals are approximately normally distributed — meaning the forecast errors are random and unbiased.
+
+  ##Do a plot of fitted values vs. residuals. What does the plot indicate?  
+plot(fitted(HW_forecast)[,1], res,
+     main = "Fitted Values vs Residuals",
+     xlab = "Fitted Values", ylab = "Residuals")
+abline(h = 0, col = "red")
+
+####Answer: The residuals are evenly scattered around zero (the red line), with no visible curve or trend pattern.
+
+  ##Do a plot of actual values vs. residuals. What does the plot indicate? 
+plot(gas_ts, res,
+     main = "Actual Values vs Residuals",
+     xlab = "Actual Values", ylab = "Residuals")
+abline(h = 0, col = "red")
+
+###Answer: The model’s forecast errors are independent of the actual data values, it doesn’t consistently over- or under-predict at any particular level of the series.
+
+  ##Do an ACF plot of the residuals? What does this plot indicate? 
+Acf(res, main = "ACF of Holt-Winters Residuals")
+
+###Answer: All lags (except lag 1) show no strong or repeating pattern, which indicates that residuals are uncorrelated over time. These are located inside the 95% confidence bounds. 
+
+##Print the five measures of accuracy for this forecasting technique 
+accuracy(forecast_HW)
+
+##Forecast
+  ##Time series value for next year. Show table and plot. 
+forecast_HW
+plot(forecast_HW, main = "Holt-Winters Forecast for Next 12 Months")
+
+##Summarize this forecasting technique 
+  ##How good is the accuracy? 
+  ##What does it predict the time series value will be in one year? 
+  ##Other observation 
+
+###Answer: The Holt-Winters exponential smoothing model demonstrates strong accuracy, with low forecast errors and unbiased residuals that behave like white noise. The model effectively captures both trend and seasonality in the transportation cost time series. The 12 month forecast projects stable prices, with a predicted value of approximately $3.25 by August 2026, and 95% confidence bounds between 1.87 and 4.63. Overall, this model provides reliable data with minimal residual autocorrelation. 
+```
+
+```{r}
+#Accuracy Summary
+##Show a table of all the forecast methods above with their accuracy measures.  
+accuracy_naive  <- accuracy(forecast_NAIVE)
+accuracy_simple <- accuracy(forecast_SSE)
+accuracy_hw     <- accuracy(forecast_HW)
+
+accuracy_naive 
+accuracy_simple
+accuracy_hw
+
+###Answer: The Naive model has small errors, but autocorrelation is moderate, meaning residuals still show pattern, so it's not the most accurate model. The Simple Exponential Smoothing performs almost identically to the naive method because the smoothing parameter alpha =1. Finally, the Holt Winters provides lower error values across all measures, and a lower ACF1 (less autocorrelation in residuals).
+
+#Conclusion: Based on the Holt-Winters forecast, the time series is expected to remain relatively flat around $3.13 per gallon over the next year, with only a slight potential increase over a two-year horizon. The absence of a strong trend indicates that the series has stabilized.Among the three methods tested, the Holt-Winters model performed best, showing the lowest RMSE (0.203), MAE (0.138), and MAPE (3.98%), followed by Simple Exponential Smoothing and then the Naive method. Thus, the Holt-Winters model provides the most reliable forecast for this time series.
+```
+
